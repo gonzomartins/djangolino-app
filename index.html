@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0D10">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Djangolino</title>
+<style>
+  @font-face { font-family: "DM Sans"; src: url("fonts/DMSans.ttf") format("truetype"); font-weight: 100 1000; font-display: swap; }
+  @font-face { font-family: "Sora"; src: url("fonts/Sora.ttf") format("truetype"); font-weight: 100 800; font-display: swap; }
+  :root {
+    --base: #0B0D10; --elev: #15181D; --line: #23272E; --text: #ECEEF1; --sub: #9AA1AB; --low: #6B727D;
+    --accent: #6C9BD2; --ok: #3DBE8B; --warn: #E0A43A; --alarm: #E5484D;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--base); color: var(--text); font: 16px/1.45 "DM Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { min-height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  main { max-width: 720px; margin: 0 auto; padding: 16px; }
+  h1 { font: 600 26px/1.15 "Sora", system-ui, sans-serif; margin: 4px 0 2px; letter-spacing: -0.01em; }
+  .top { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+  .conn { display: inline-flex; align-items: center; gap: 8px; color: var(--sub); font-size: 14px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--low); flex: none; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--alarm); }
+  .sub { color: var(--sub); font-size: 14px; }
+  .video { position: relative; margin-top: 14px; border-radius: 20px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; display: grid; place-items: center; }
+  .video img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .video .off { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--sub); padding: 24px; }
+  .card { margin-top: 14px; background: var(--elev); border: 1px solid var(--line); border-radius: 20px; padding: 16px 18px; }
+  .state { font: 600 20px/1.2 "Sora", system-ui, sans-serif; display: flex; align-items: center; gap: 10px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; color: var(--sub); font-size: 14px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  button { font: 600 16px "DM Sans", system-ui, sans-serif; color: var(--text); background: var(--elev); border: 1px solid var(--line); border-radius: 999px; padding: 14px 16px; cursor: pointer; min-height: 52px; transition: transform .12s ease-out, background-color .15s ease-out; touch-action: manipulation; }
+  button:active { transform: scale(0.97); }
+  button.on { background: var(--accent); border-color: var(--accent); color: #0B0D10; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .events { list-style: none; margin: 8px 0 0; padding: 0; }
+  .events li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
+  .events li:first-child { border-top: 0; }
+  .events time { color: var(--sub); font-variant-numeric: tabular-nums; }
+  .banner { margin-top: 14px; border-radius: 16px; padding: 12px 14px; background: rgba(229, 72, 77, .14); border: 1px solid rgba(229, 72, 77, .4); display: none; }
+  .empty { margin-top: 18vh; text-align: center; }
+  .empty p { color: var(--sub); max-width: 420px; margin: 10px auto; }
+  a { color: var(--accent); }
+  .foot { margin: 22px 0 8px; text-align: center; font-size: 13px; color: var(--low); }
+  .foot button { background: none; border: 0; color: var(--low); text-decoration: underline; padding: 4px; min-height: 0; font-weight: 400; font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { button { transition: none; } button:active { transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <section id="empty" class="empty" hidden>
+    <h1>Djangolino</h1>
+    <p id="emptyText"></p>
+  </section>
+
+  <section id="station" hidden>
+    <div class="top">
+      <div>
+        <h1 id="title">Djangolino</h1>
+        <div class="conn"><span id="dot" class="dot"></span><span id="connText"></span></div>
+      </div>
+    </div>
+
+    <div id="banner" class="banner" role="status" aria-live="polite"></div>
+
+    <div class="video">
+      <img id="img" alt="">
+      <div id="videoOff" class="off"></div>
+    </div>
+
+    <div class="row">
+      <button id="btnVideo" type="button" disabled></button>
+      <button id="btnLight" type="button" disabled></button>
+    </div>
+
+    <div class="card">
+      <div class="state"><span id="stateDot" class="dot"></span><span id="state"></span></div>
+      <div class="facts" id="facts"></div>
+    </div>
+
+    <div class="card">
+      <div class="sub" id="eventsTitle"></div>
+      <ul class="events" id="events"></ul>
+    </div>
+
+    <div class="foot"><span id="footText"></span> · <button id="forget" type="button"></button></div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
