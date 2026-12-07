@@ -37,7 +37,7 @@ if (!access) {
 function start(a) {
   $("station").hidden = false;
   // Video startet gleich beim Öffnen; bis das erste Live-Bild da ist, steht das Standbild klar als solches da
-  const st = { viewer: null, live: false, video: true, light: false, dog: "", name: a.n, status: null, events: [], path: "", lastVideo: 0, stillAt: 0, videoAsked: 0 };
+  const st = { viewer: null, live: false, video: true, light: false, dog: "", name: a.n, status: null, events: [], path: "", lastVideo: 0, stillAt: 0, videoAsked: 0, lastRx: 0, gen: 0 };
   let lastUrl = null;
 
   $("title").textContent = a.n || "Djangolino";
@@ -210,7 +210,9 @@ function start(a) {
     render();
   }
 
-  function onFrame(kind, data) {
+  function onFrame(kind, data, gen) {
+    if (gen !== st.gen) return;
+    st.lastRx = Date.now();
     if (kind === K_CONTROL) {
       try { onControl(JSON.parse(new TextDecoder().decode(data))); } catch (e) { console.warn(e); }
     } else if (kind === K_VIDEO || kind === K_SNAPSHOT) {
@@ -224,6 +226,7 @@ function start(a) {
       if (kind === K_VIDEO || Date.now() - st.lastVideo > 4000) showImage(data);
       render();
     } else if (kind === K_CLOSED) {
+      if (gen !== st.gen) return; // schon ersetzte Verbindung
       st.live = false;
       st.viewer = null;
       render();
@@ -243,12 +246,26 @@ function start(a) {
   async function go() {
     setConn(tr("Verbinde mit dem Hunde-Handy…", "Connecting to the dog phone…"), "warn");
     try {
-      const v = await connect(a.id, a.r || null, onFrame);
+      const gen = ++st.gen;
+      const v = await connect(a.id, a.r || null, (k, d) => onFrame(k, d, gen));
       st.viewer = v;
       retryIn = 2;
       v.send(K_CONTROL, new TextEncoder().encode(JSON.stringify({ t: "Resume", station: "", since: 0 })));
       v.send(K_CONTROL, new TextEncoder().encode(JSON.stringify({ t: "Hello", name: tr("Browser", "Browser"), token: a.t, code: null, pair_request: false })));
+      st.lastRx = Date.now();
       pinger = setInterval(() => {
+        // Kommt 20 s lang gar nichts an, ist die Verbindung still abgerissen: neu verbinden
+        if (Date.now() - st.lastRx > 20000) {
+          try { v.close(); } catch (e) { console.warn(e); }
+          if (st.viewer === v) {
+            st.gen++;
+            st.viewer = null;
+            st.live = false;
+            render();
+            retry();
+          }
+          return;
+        }
         v.send(K_PING, new Uint8Array(0));
         // Kommt kein Live-Bild an, wenigstens das Standbild erneuern
         if (st.live && st.video && Date.now() - st.lastVideo > 8000 && st.videoAsked && Date.now() - st.videoAsked > 8000) send({ t: "TakeSnapshot" });
