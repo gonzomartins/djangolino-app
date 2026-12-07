@@ -1,7 +1,7 @@
 // Djangolino im Browser: Anzeige und Bedienung. Die Verbindung (iroh) steckt in pkg/.
 import init, { connect } from "./pkg/djangolino_web.js";
 
-const K_CONTROL = 1, K_VIDEO = 2, K_PING = 11, K_SNAPSHOT = 12, K_CLOSED = 255;
+const K_CONTROL = 1, K_VIDEO = 2, K_PING = 11, K_SNAPSHOT = 12, K_VIDEO_ACK = 15, K_CLOSED = 255;
 const de = !(navigator.language || "de").toLowerCase().startsWith("en");
 const tr = (d, e) => (de ? d : e);
 const $ = (id) => document.getElementById(id);
@@ -27,8 +27,8 @@ const access = readAccess();
 if (!access) {
   $("empty").hidden = false;
   $("emptyText").textContent = tr(
-    "Öffne den Link aus der App: Live-Ansicht → Menü → „Im Browser ansehen“. Danach merkt sich dieser Browser den Zugang.",
-    "Open the link from the app: live view → menu → “Watch in browser”. This browser then remembers the access."
+    "Öffne den Link aus der App: Startseite → „Im Browser ansehen“. Danach merkt sich dieser Browser den Zugang.",
+    "Open the link from the app: home screen → “Watch in browser”. This browser then remembers the access."
   );
 } else {
   start(access);
@@ -36,7 +36,8 @@ if (!access) {
 
 function start(a) {
   $("station").hidden = false;
-  const st = { viewer: null, live: false, video: false, light: false, dog: "", name: a.n, status: null, events: [], path: "" };
+  // Video startet gleich beim Öffnen; bis das erste Live-Bild da ist, steht das Standbild klar als solches da
+  const st = { viewer: null, live: false, video: true, light: false, dog: "", name: a.n, status: null, events: [], path: "", lastVideo: 0, stillAt: 0, videoAsked: 0 };
   let lastUrl = null;
 
   $("title").textContent = a.n || "Djangolino";
@@ -55,7 +56,8 @@ function start(a) {
   $("btnVideo").onclick = () => {
     st.video = !st.video;
     send({ t: "SetVideo", on: st.video });
-    if (!st.video) send({ t: "TakeSnapshot" });
+    if (st.video) st.videoAsked = Date.now();
+    else send({ t: "TakeSnapshot" });
     render();
   };
   $("btnLight").onclick = () => {
@@ -111,9 +113,27 @@ function start(a) {
     $("btnVideo").className = st.video ? "on" : "";
     $("btnLight").textContent = st.light ? tr("Licht aus", "Light off") : tr("Licht an", "Light on");
     $("btnLight").className = st.light ? "on" : "";
-    $("videoOff").hidden = st.video && !!lastUrl;
-    $("videoOff").textContent = !st.live ? "" : st.video ? tr("Bild kommt…", "Image loading…") : lastUrl ? "" : tr("Video ist aus", "Video is off");
-    $("img").style.opacity = st.video ? "1" : "0.55";
+    const now = Date.now();
+    const liveNow = st.video && now - st.lastVideo < 4000;
+    const waiting = st.live && st.video && !liveNow;
+    const slow = waiting && st.videoAsked && now - st.videoAsked > 8000;
+    let msg = "";
+    if (!st.live) msg = "";
+    else if (!st.video) msg = lastUrl ? "" : tr("Video ist aus", "Video is off");
+    else if (slow) msg = tr("Das Live-Video kommt gerade nicht durch (langsame Verbindung). Das Bild wird alle paar Sekunden erneuert.", "Live video is not getting through right now (slow connection). The picture refreshes every few seconds.");
+    else if (waiting) msg = tr("Live-Video startet …", "Live video starting …");
+    $("videoOff").hidden = !msg;
+    $("videoOff").textContent = msg;
+    $("img").style.opacity = liveNow ? "1" : "0.6";
+    const b = $("badge");
+    b.hidden = !st.live || !lastUrl;
+    if (liveNow) {
+      b.className = "badge live";
+      $("badgeText").textContent = "LIVE";
+    } else if (st.stillAt) {
+      b.className = "badge still";
+      $("badgeText").textContent = tr("Standbild ", "Still image ") + new Date(st.stillAt).toLocaleTimeString(de ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
     const s = st.status;
     if (s) {
       const [t, cls] = stateText(s);
@@ -162,7 +182,10 @@ function start(a) {
         if (!a.n) $("title").textContent = m.name;
         banner("");
         send({ t: "TakeSnapshot" });
-        if (st.video) send({ t: "SetVideo", on: true });
+        if (st.video) {
+          send({ t: "SetVideo", on: true });
+          st.videoAsked = Date.now();
+        }
         break;
       case "Status":
         st.status = m;
@@ -191,7 +214,14 @@ function start(a) {
     if (kind === K_CONTROL) {
       try { onControl(JSON.parse(new TextDecoder().decode(data))); } catch (e) { console.warn(e); }
     } else if (kind === K_VIDEO || kind === K_SNAPSHOT) {
-      showImage(data);
+      if (kind === K_VIDEO) {
+        st.lastVideo = Date.now();
+        // Ankunft bestätigen: so schickt das Hunde-Handy nur so schnell, wie es ankommt
+        if (st.viewer) st.viewer.send(K_VIDEO_ACK, new Uint8Array(0));
+      }
+      else st.stillAt = Date.now();
+      // Ein spätes Standbild soll ein laufendes Live-Bild nicht ersetzen
+      if (kind === K_VIDEO || Date.now() - st.lastVideo > 4000) showImage(data);
       render();
     } else if (kind === K_CLOSED) {
       st.live = false;
@@ -218,7 +248,12 @@ function start(a) {
       retryIn = 2;
       v.send(K_CONTROL, new TextEncoder().encode(JSON.stringify({ t: "Resume", station: "", since: 0 })));
       v.send(K_CONTROL, new TextEncoder().encode(JSON.stringify({ t: "Hello", name: tr("Browser", "Browser"), token: a.t, code: null, pair_request: false })));
-      pinger = setInterval(() => v.send(K_PING, new Uint8Array(0)), 3000);
+      pinger = setInterval(() => {
+        v.send(K_PING, new Uint8Array(0));
+        // Kommt kein Live-Bild an, wenigstens das Standbild erneuern
+        if (st.live && st.video && Date.now() - st.lastVideo > 8000 && st.videoAsked && Date.now() - st.videoAsked > 8000) send({ t: "TakeSnapshot" });
+        render();
+      }, 3000);
       const showPath = () => {
         const p = v.path();
         setConn(st.live ? (p === "direct" ? tr("Verbunden · direkt", "Connected · direct") : tr("Verbunden · über Relay", "Connected · via relay")) : tr("Anmelden…", "Signing in…"), st.live ? "ok" : "warn");
