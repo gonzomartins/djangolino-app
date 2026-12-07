@@ -5,75 +5,106 @@ const K_CONTROL = 1, K_VIDEO = 2, K_PING = 11, K_SNAPSHOT = 12, K_VIDEO_ACK = 15
 const de = !(navigator.language || "de").toLowerCase().startsWith("en");
 const tr = (d, e) => (de ? d : e);
 const $ = (id) => document.getElementById(id);
-const STORE = "djangolino.station";
+const STORE = "djangolino.stations";
+const OLD_STORE = "djangolino.station";
 
-// ---------- Zugang: aus dem Link (#…) übernehmen und aus der Adresszeile entfernen ----------
+// ---------- Zugänge: jeder Link fügt eine Kamera hinzu (gleiche Kamera: Zugang erneuern) ----------
+function loadAll() {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(STORE) || "[]"); } catch { list = []; }
+  if (!Array.isArray(list)) list = [];
+  // Ältere Seite hat nur eine Kamera gespeichert
+  try {
+    const old = JSON.parse(localStorage.getItem(OLD_STORE) || "null");
+    if (old && old.id && !list.some((x) => x.id === old.id)) list.push(old);
+  } catch { /* egal */ }
+  localStorage.removeItem(OLD_STORE);
+  return list.filter((x) => x && x.id && x.t);
+}
+const saveAll = (list) => localStorage.setItem(STORE, JSON.stringify(list));
+
 function readAccess() {
+  const list = loadAll();
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get("id") && h.get("t")) {
     const a = { id: h.get("id"), t: h.get("t"), n: h.get("n") || "", r: h.get("r") || "" };
-    localStorage.setItem(STORE, JSON.stringify(a));
+    const i = list.findIndex((x) => x.id === a.id);
+    if (i >= 0) list[i] = a;
+    else list.push(a);
     history.replaceState(null, "", location.pathname + location.search);
-    return a;
   }
-  try {
-    return JSON.parse(localStorage.getItem(STORE) || "null");
-  } catch {
-    return null;
-  }
+  saveAll(list);
+  return list;
 }
 
-const access = readAccess();
-if (!access) {
+const all = readAccess();
+if (!all.length) {
   $("empty").hidden = false;
   $("emptyText").textContent = tr(
-    "Öffne den Link aus der App: Startseite → „Im Browser ansehen“. Danach merkt sich dieser Browser den Zugang.",
-    "Open the link from the app: home screen → “Watch in browser”. This browser then remembers the access."
+    "Öffne den Link aus der App: Startseite → „Im Browser ansehen“. Danach merkt sich dieser Browser den Zugang. Für weitere Kameras einfach deren Link im selben Browser öffnen.",
+    "Open the link from the app: home screen → “Watch in browser”. This browser then remembers the access. For more cameras, open their link in the same browser."
   );
 } else {
-  start(access);
-}
-
-function start(a) {
-  $("station").hidden = false;
-  // Video startet gleich beim Öffnen; bis das erste Live-Bild da ist, steht das Standbild klar als solches da
-  const st = { viewer: null, live: false, video: true, light: false, dog: "", name: a.n, status: null, events: [], path: "", lastVideo: 0, stillAt: 0, videoAsked: 0, lastRx: 0, gen: 0 };
-  let lastUrl = null;
-
-  $("title").textContent = a.n || "Djangolino";
+  document.body.classList.toggle("multi", all.length > 1);
+  $("foot").hidden = false;
   $("footText").textContent = tr("Ende-zu-Ende verschlüsselt", "End-to-end encrypted");
-  $("forget").textContent = tr("Zugang auf diesem Gerät vergessen", "Forget access on this device");
+  $("forget").textContent = all.length > 1 ? tr("Alle Zugänge auf diesem Gerät vergessen", "Forget all access on this device") : tr("Zugang auf diesem Gerät vergessen", "Forget access on this device");
   $("forget").onclick = () => {
     if (confirm(tr("Zugang vergessen? Du brauchst danach einen neuen Link aus der App.", "Forget access? You will need a new link from the app."))) {
       localStorage.removeItem(STORE);
       location.reload();
     }
   };
-  $("eventsTitle").textContent = tr("Letzte Ereignisse", "Recent events");
+  init().then(
+    () => all.forEach((a) => start(a)),
+    (e) => { $("footText").textContent = tr("Seite konnte nicht geladen werden: ", "Page failed to load: ") + e; }
+  );
+}
+
+function start(a) {
+  const root = $("tpl").content.firstElementChild.cloneNode(true);
+  $("stations").append(root);
+  const q = (c) => root.querySelector("." + c);
+  // Video startet gleich beim Öffnen; bis das erste Live-Bild da ist, steht das Standbild klar als solches da
+  const st = { viewer: null, live: false, video: true, light: false, dog: "", name: a.n, status: null, events: [], path: "", lastVideo: 0, stillAt: 0, videoAsked: 0, lastRx: 0, gen: 0 };
+  let lastUrl = null;
+
+  q("title").textContent = a.n || "Djangolino";
+  if (all.length > 1) {
+    q("remove").hidden = false;
+    q("remove").textContent = tr("Entfernen", "Remove");
+    q("remove").onclick = () => {
+      if (confirm(tr(`„${q("title").textContent}“ aus dieser Ansicht entfernen? Du brauchst danach einen neuen Link aus der App.`, `Remove “${q("title").textContent}” from this view? You will need a new link from the app.`))) {
+        saveAll(loadAll().filter((x) => x.id !== a.id));
+        location.reload();
+      }
+    };
+  }
+  q("eventsTitle").textContent = tr("Letzte Ereignisse", "Recent events");
 
   const send = (m) => st.viewer && st.viewer.send(K_CONTROL, new TextEncoder().encode(JSON.stringify(m)));
 
-  $("btnVideo").onclick = () => {
+  q("btnVideo").onclick = () => {
     st.video = !st.video;
     send({ t: "SetVideo", on: st.video });
     if (st.video) st.videoAsked = Date.now();
     else send({ t: "TakeSnapshot" });
     render();
   };
-  $("btnLight").onclick = () => {
+  q("btnLight").onclick = () => {
     st.light = !st.light;
     send({ t: "SetLight", on: st.light, level: 1.0 });
     render();
   };
 
   function setConn(text, cls) {
-    $("connText").textContent = text;
-    $("dot").className = "dot " + (cls || "");
+    q("connText").textContent = text;
+    q("cdot").className = "dot cdot " + (cls || "");
   }
 
   // Rahmen an das Bild anpassen (hochkant oder quer), damit nichts abgeschnitten wird
-  $("img").addEventListener("load", () => {
-    const i = $("img");
+  q("img").addEventListener("load", () => {
+    const i = q("img");
     if (!i.naturalWidth || !i.naturalHeight) return;
     const r = i.naturalWidth / i.naturalHeight;
     const box = i.parentElement;
@@ -83,7 +114,7 @@ function start(a) {
 
   function showImage(bytes) {
     const url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
-    $("img").src = url;
+    q("img").src = url;
     if (lastUrl) URL.revokeObjectURL(lastUrl);
     lastUrl = url;
   }
@@ -108,11 +139,11 @@ function start(a) {
   const clock = (sec) => new Date(sec * 1000).toLocaleTimeString(de ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
 
   function render() {
-    $("btnVideo").disabled = $("btnLight").disabled = !st.live;
-    $("btnVideo").textContent = st.video ? tr("Video aus", "Video off") : tr("Video an", "Video on");
-    $("btnVideo").className = st.video ? "on" : "";
-    $("btnLight").textContent = st.light ? tr("Licht aus", "Light off") : tr("Licht an", "Light on");
-    $("btnLight").className = st.light ? "on" : "";
+    q("btnVideo").disabled = q("btnLight").disabled = !st.live;
+    q("btnVideo").textContent = st.video ? tr("Video aus", "Video off") : tr("Video an", "Video on");
+    q("btnVideo").classList.toggle("on", st.video);
+    q("btnLight").textContent = st.light ? tr("Licht aus", "Light off") : tr("Licht an", "Light on");
+    q("btnLight").classList.toggle("on", st.light);
     const now = Date.now();
     const liveNow = st.video && now - st.lastVideo < 4000;
     const waiting = st.live && st.video && !liveNow;
@@ -122,34 +153,34 @@ function start(a) {
     else if (!st.video) msg = lastUrl ? "" : tr("Video ist aus", "Video is off");
     else if (slow) msg = tr("Das Live-Video kommt gerade nicht durch (langsame Verbindung). Das Bild wird alle paar Sekunden erneuert.", "Live video is not getting through right now (slow connection). The picture refreshes every few seconds.");
     else if (waiting) msg = tr("Live-Video startet …", "Live video starting …");
-    $("videoOff").hidden = !msg;
-    $("videoOff").textContent = msg;
-    $("img").style.opacity = liveNow ? "1" : "0.6";
-    const b = $("badge");
+    q("videoOff").hidden = !msg;
+    q("videoOff").textContent = msg;
+    q("img").style.opacity = liveNow ? "1" : "0.6";
+    const b = q("badge");
     b.hidden = !st.live || !lastUrl;
     if (liveNow) {
       b.className = "badge live";
-      $("badgeText").textContent = "LIVE";
+      q("badgeText").textContent = "LIVE";
     } else if (st.stillAt) {
       b.className = "badge still";
-      $("badgeText").textContent = tr("Standbild ", "Still image ") + new Date(st.stillAt).toLocaleTimeString(de ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      q("badgeText").textContent = tr("Standbild ", "Still image ") + new Date(st.stillAt).toLocaleTimeString(de ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }
     const s = st.status;
     if (s) {
       const [t, cls] = stateText(s);
-      $("state").textContent = t;
-      $("stateDot").className = "dot " + cls;
+      q("stateText").textContent = t;
+      q("stateDot").className = "dot stateDot " + cls;
       const f = [];
       if (s.battery != null) f.push(tr("Akku ", "Battery ") + s.battery + " %" + (s.charging ? tr(" · lädt", " · charging") : ""));
       if (s.last_noise) f.push(tr("Letztes Geräusch ", "Last noise ") + clock(s.last_noise));
       if (s.last_motion) f.push(tr("Letzte Bewegung ", "Last motion ") + clock(s.last_motion));
       if (s.camera_ok === false) f.push(tr("Kamera aus", "Camera off"));
-      $("facts").textContent = "";
-      f.forEach((x) => { const e = document.createElement("span"); e.textContent = x; $("facts").append(e); });
+      q("facts").textContent = "";
+      f.forEach((x) => { const e = document.createElement("span"); e.textContent = x; q("facts").append(e); });
     } else {
-      $("state").textContent = st.live ? "" : tr("Noch keine Daten", "No data yet");
+      q("stateText").textContent = st.live ? "" : tr("Noch keine Daten", "No data yet");
     }
-    const ul = $("events");
+    const ul = q("events");
     ul.textContent = "";
     if (!st.events.length) {
       const li = document.createElement("li");
@@ -169,7 +200,7 @@ function start(a) {
   }
 
   function banner(text) {
-    const b = $("banner");
+    const b = q("banner");
     b.textContent = text;
     b.style.display = text ? "block" : "none";
   }
@@ -179,7 +210,7 @@ function start(a) {
       case "Welcome":
         st.live = true;
         st.dog = m.dog_name || "";
-        if (!a.n) $("title").textContent = m.name;
+        if (!a.n) q("title").textContent = m.name;
         banner("");
         send({ t: "TakeSnapshot" });
         if (st.video) {
@@ -290,5 +321,5 @@ function start(a) {
   });
 
   render();
-  init().then(go, (e) => setConn(tr("Seite konnte nicht geladen werden: ", "Page failed to load: ") + e, "bad"));
+  go();
 }

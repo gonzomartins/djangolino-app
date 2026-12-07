@@ -24,7 +24,7 @@
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--low); flex: none; }
   .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--alarm); }
   .sub { color: var(--sub); font-size: 14px; }
-  .video { position: relative; margin-top: 14px; border-radius: 20px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; max-height: 72vh; margin-inline: auto; }
+  .video { position: relative; margin-top: 14px; border-radius: 20px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; --vmax: 72vh; max-height: var(--vmax); max-width: 100%; margin-inline: auto; }
   .video img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
   .video .off { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--text); padding: 24px; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
   .badge { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; background: rgba(11,13,16,.72); color: var(--text); backdrop-filter: blur(6px); }
@@ -48,6 +48,29 @@
   .empty { margin-top: 18vh; text-align: center; }
   .empty p { color: var(--sub); max-width: 420px; margin: 10px auto; }
   a { color: var(--accent); }
+  .stations { display: grid; gap: 28px; }
+  body.multi main { max-width: 1240px; }
+  body.multi h1 { font-size: 22px; }
+  /* Mehrere Kameras: nebeneinander, auch auf dem Handy (Bilder sind meist hochkant) */
+  body.multi .stations { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  body.multi .video { --vmax: 62vh; }
+  @media (min-width: 900px) { body.multi .stations { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 28px; } }
+  @media (max-width: 899px) {
+    body.multi main { padding: 12px 10px; }
+    body.multi h1 { font-size: 17px; }
+    body.multi .top { align-items: flex-start; }
+    body.multi .conn { font-size: 12px; gap: 6px; }
+    body.multi .video { margin-top: 10px; border-radius: 14px; }
+    body.multi .badge { top: 8px; left: 8px; padding: 4px 8px; font-size: 11px; }
+    body.multi .row { grid-template-columns: 1fr; gap: 6px; margin-top: 10px; }
+    body.multi button { font-size: 14px; padding: 8px 10px; min-height: 40px; }
+    body.multi .card { margin-top: 10px; padding: 10px 12px; border-radius: 14px; }
+    body.multi .state { font-size: 15px; gap: 8px; }
+    body.multi .facts { font-size: 12px; gap: 2px 10px; }
+    body.multi .events li { font-size: 13px; padding: 6px 0; }
+    body.multi .station .remove { font-size: 12px; }
+  }
+  .station .remove { display: block; margin: 8px auto 0;  background: none; border: 0; color: var(--low); text-decoration: underline; padding: 4px; min-height: 0; font-weight: 400; font-size: 13px; }
   .foot { margin: 22px 0 8px; text-align: center; font-size: 13px; color: var(--low); }
   .foot button { background: none; border: 0; color: var(--low); text-decoration: underline; padding: 4px; min-height: 0; font-weight: 400; font-size: 13px; }
   @media (prefers-reduced-motion: reduce) { button { transition: none; } button:active { transform: none; } }
@@ -60,40 +83,43 @@
     <p id="emptyText"></p>
   </section>
 
-  <section id="station" hidden>
+  <div id="stations" class="stations"></div>
+  <div id="foot" class="foot" hidden><span id="footText"></span> · <button id="forget" type="button"></button></div>
+</main>
+<template id="tpl">
+  <section class="station">
     <div class="top">
       <div>
-        <h1 id="title">Djangolino</h1>
-        <div class="conn"><span id="dot" class="dot"></span><span id="connText"></span></div>
+        <h1 class="title">Djangolino</h1>
+        <div class="conn"><span class="dot cdot"></span><span class="connText"></span></div>
       </div>
     </div>
 
-    <div id="banner" class="banner" role="status" aria-live="polite"></div>
+    <div class="banner" role="status" aria-live="polite"></div>
 
     <div class="video">
-      <img id="img" alt="">
-      <div id="badge" class="badge" hidden><span class="dot"></span><span id="badgeText"></span></div>
-      <div id="videoOff" class="off"></div>
+      <img class="img" alt="">
+      <div class="badge" hidden><span class="dot"></span><span class="badgeText"></span></div>
+      <div class="off videoOff"></div>
     </div>
 
     <div class="row">
-      <button id="btnVideo" type="button" disabled></button>
-      <button id="btnLight" type="button" disabled></button>
+      <button class="btnVideo" type="button" disabled></button>
+      <button class="btnLight" type="button" disabled></button>
     </div>
 
     <div class="card">
-      <div class="state"><span id="stateDot" class="dot"></span><span id="state"></span></div>
-      <div class="facts" id="facts"></div>
+      <div class="state"><span class="dot stateDot"></span><span class="stateText"></span></div>
+      <div class="facts"></div>
     </div>
 
     <div class="card">
-      <div class="sub" id="eventsTitle"></div>
-      <ul class="events" id="events"></ul>
+      <div class="sub eventsTitle"></div>
+      <ul class="events"></ul>
     </div>
-
-    <div class="foot"><span id="footText"></span> · <button id="forget" type="button"></button></div>
+    <button class="remove" type="button" hidden></button>
   </section>
-</main>
+</template>
 <script type="module" src="app.js"></script>
 </body>
 </html>
