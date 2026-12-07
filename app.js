@@ -69,6 +69,16 @@ function start(a) {
     $("dot").className = "dot " + (cls || "");
   }
 
+  // Rahmen an das Bild anpassen (hochkant oder quer), damit nichts abgeschnitten wird
+  $("img").addEventListener("load", () => {
+    const i = $("img");
+    if (!i.naturalWidth || !i.naturalHeight) return;
+    const r = i.naturalWidth / i.naturalHeight;
+    const box = i.parentElement;
+    box.style.aspectRatio = r.toFixed(4);
+    box.style.width = "min(100%, calc(72vh * " + r.toFixed(4) + "))";
+  });
+
   function showImage(bytes) {
     const url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
     $("img").src = url;

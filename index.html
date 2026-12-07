@@ -24,8 +24,8 @@
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--low); flex: none; }
   .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--alarm); }
   .sub { color: var(--sub); font-size: 14px; }
-  .video { position: relative; margin-top: 14px; border-radius: 20px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; display: grid; place-items: center; }
-  .video img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .video { position: relative; margin-top: 14px; border-radius: 20px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; max-height: 72vh; margin-inline: auto; }
+  .video img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
   .video .off { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--sub); padding: 24px; }
   .card { margin-top: 14px; background: var(--elev); border: 1px solid var(--line); border-radius: 20px; padding: 16px 18px; }
   .state { font: 600 20px/1.2 "Sora", system-ui, sans-serif; display: flex; align-items: center; gap: 10px; }
