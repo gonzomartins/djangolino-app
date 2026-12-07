@@ -1,6 +1,8 @@
 // Djangolino im Browser: Anzeige und Bedienung. Die Verbindung (iroh) steckt in pkg/.
 import init, { connect } from "./pkg/djangolino_web.js";
 
+const WEB_VERSION = "2026-12-07 d";
+
 const K_CONTROL = 1, K_VIDEO = 2, K_PING = 11, K_SNAPSHOT = 12, K_VIDEO_ACK = 15, K_CLOSED = 255;
 const de = !(navigator.language || "de").toLowerCase().startsWith("en");
 const tr = (d, e) => (de ? d : e);
@@ -47,6 +49,7 @@ if (!all.length) {
 } else {
   document.body.classList.toggle("multi", all.length > 1);
   $("foot").hidden = false;
+  $("ver").textContent = "Web " + WEB_VERSION;
   $("back").textContent = tr("← Alle Kameras", "← All cameras");
   $("back").onclick = () => focusOn(null);
   $("footText").textContent = tr("Ende-zu-Ende verschlüsselt", "End-to-end encrypted");
@@ -345,7 +348,10 @@ function start(a) {
     },
   };
   views.push(view);
-  q("video").onclick = () => focusOn(focused === view ? null : view);
+  const toggle = () => focusOn(focused === view ? null : view);
+  q("video").onclick = toggle;
+  q("title").onclick = () => { if (views.length > 1) toggle(); };
+  q("zoom").setAttribute("aria-label", tr("Groß anzeigen", "Show large"));
 
   render();
   go();
