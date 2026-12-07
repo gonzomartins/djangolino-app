@@ -47,6 +47,8 @@ if (!all.length) {
 } else {
   document.body.classList.toggle("multi", all.length > 1);
   $("foot").hidden = false;
+  $("back").textContent = tr("← Alle Kameras", "← All cameras");
+  $("back").onclick = () => focusOn(null);
   $("footText").textContent = tr("Ende-zu-Ende verschlüsselt", "End-to-end encrypted");
   $("forget").textContent = all.length > 1 ? tr("Alle Zugänge auf diesem Gerät vergessen", "Forget all access on this device") : tr("Zugang auf diesem Gerät vergessen", "Forget access on this device");
   $("forget").onclick = () => {
@@ -66,7 +68,7 @@ function start(a) {
   $("stations").append(root);
   const q = (c) => root.querySelector("." + c);
   // Video startet gleich beim Öffnen; bis das erste Live-Bild da ist, steht das Standbild klar als solches da
-  const st = { viewer: null, live: false, video: true, light: false, dog: "", name: a.n, status: null, events: [], path: "", lastVideo: 0, stillAt: 0, videoAsked: 0, lastRx: 0, gen: 0 };
+  const st = { shown: true, viewer: null, live: false, video: true, light: false, dog: "", name: a.n, status: null, events: [], path: "", lastVideo: 0, stillAt: 0, videoAsked: 0, lastRx: 0, gen: 0 };
   let lastUrl = null;
 
   q("title").textContent = a.n || "Djangolino";
@@ -86,7 +88,7 @@ function start(a) {
 
   q("btnVideo").onclick = () => {
     st.video = !st.video;
-    send({ t: "SetVideo", on: st.video });
+    send({ t: "SetVideo", on: st.video && st.shown });
     if (st.video) st.videoAsked = Date.now();
     else send({ t: "TakeSnapshot" });
     render();
@@ -210,10 +212,17 @@ function start(a) {
       case "Welcome":
         st.live = true;
         st.dog = m.dog_name || "";
-        if (!a.n) q("title").textContent = m.name;
+        // Aktueller Name vom Hunde-Handy (der Link enthält den Namen von damals)
+        if (m.name && m.name !== a.n) {
+          a.n = m.name;
+          const list = loadAll();
+          const i = list.findIndex((x) => x.id === a.id);
+          if (i >= 0) { list[i].n = m.name; saveAll(list); }
+        }
+        q("title").textContent = a.n || m.name || "Djangolino";
         banner("");
         send({ t: "TakeSnapshot" });
-        if (st.video) {
+        if (st.video && st.shown && !document.hidden) {
           send({ t: "SetVideo", on: true });
           st.videoAsked = Date.now();
         }
@@ -316,10 +325,41 @@ function start(a) {
 
   // Seite im Hintergrund: Video aus (spart Daten), beim Zurückkommen wieder an
   document.addEventListener("visibilitychange", () => {
-    if (!st.viewer || !st.video) return;
+    if (!st.viewer || !st.video || !st.shown) return;
     send({ t: "SetVideo", on: !document.hidden });
   });
 
+  // Antippen des Bildes: nur diese Kamera groß, erneutes Antippen zeigt wieder alle
+  const view = {
+    root,
+    show(on) {
+      if (st.shown === on) return;
+      st.shown = on;
+      root.hidden = !on;
+      // Ausgeblendete Kamera schickt kein Live-Bild (spart Daten und lässt der anderen den Relay)
+      if (st.viewer && st.live && st.video && !document.hidden) {
+        send({ t: "SetVideo", on });
+        if (on) st.videoAsked = Date.now();
+      }
+      render();
+    },
+  };
+  views.push(view);
+  q("video").onclick = () => focusOn(focused === view ? null : view);
+
   render();
   go();
+}
+
+// ---------- Eine Kamera groß / alle nebeneinander ----------
+const views = [];
+let focused = null;
+function focusOn(v) {
+  if (views.length < 2) return;
+  focused = v;
+  document.body.classList.toggle("multi", !v);
+  document.body.classList.toggle("focus", !!v);
+  $("back").hidden = !v;
+  views.forEach((x) => x.show(!v || x === v));
+  window.scrollTo({ top: 0 });
 }

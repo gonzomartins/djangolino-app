@@ -49,6 +49,8 @@
   .empty p { color: var(--sub); max-width: 420px; margin: 10px auto; }
   a { color: var(--accent); }
   .stations { display: grid; gap: 28px; }
+  body.multi .video, body.focus .video { cursor: pointer; }
+  .back { min-height: 40px; padding: 8px 16px; font-size: 15px; margin-bottom: 12px; }
   body.multi main { max-width: 1240px; }
   body.multi h1 { font-size: 22px; }
   /* Mehrere Kameras: nebeneinander, auch auf dem Handy (Bilder sind meist hochkant) */
@@ -83,6 +85,7 @@
     <p id="emptyText"></p>
   </section>
 
+  <button id="back" class="back" type="button" hidden></button>
   <div id="stations" class="stations"></div>
   <div id="foot" class="foot" hidden><span id="footText"></span> · <button id="forget" type="button"></button></div>
 </main>
