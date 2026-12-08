@@ -3,54 +3,76 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B0D10">
+<meta name="theme-color" content="#04060B">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>Djangolino</title>
 <style>
-  @font-face { font-family: "DM Sans"; src: url("fonts/DMSans.ttf") format("truetype"); font-weight: 100 1000; font-display: swap; }
-  @font-face { font-family: "Sora"; src: url("fonts/Sora.ttf") format("truetype"); font-weight: 100 800; font-display: swap; }
+  /* Design „Aura · Mondlicht“ (wie die App) */
+  @font-face { font-family: "Hanken Grotesk"; src: url("fonts/HankenGrotesk.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
   :root {
-    --base: #0B0D10; --elev: #15181D; --line: #23272E; --text: #ECEEF1; --sub: #9AA1AB; --low: #6B727D;
-    --accent: #6C9BD2; --ok: #3DBE8B; --warn: #E0A43A; --alarm: #E5484D;
+    --base: #04060B; --elev: #0F131B; --line: #1E2431; --text: #EEF2F8; --sub: #9AA4B5; --low: #667082;
+    --accent: #B4CBF0; --moon-hi: #F2F6FF; --moon-deep: #5E78A8; --ink: #0B101A;
+    --ok: #7BE3B8; --warn: #F0B45E; --alarm: #FF6B5E; --bark: #FF8A6B;
+    --glass: rgba(16, 21, 32, .84); --glass-line: rgba(255, 255, 255, .09);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--base); color: var(--text); font: 16px/1.45 "DM Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--base); color: var(--text); font: 16px/1.45 "Hanken Grotesk", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { background: radial-gradient(120% 60% at 50% -10%, rgba(180, 203, 240, .10), transparent 70%) var(--base); background-attachment: fixed; }
   body { min-height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   main { max-width: 720px; margin: 0 auto; padding: 16px; }
-  h1 { font: 600 26px/1.15 "Sora", system-ui, sans-serif; margin: 4px 0 2px; letter-spacing: -0.01em; }
+  h1 { font: 300 32px/1.1 "Hanken Grotesk", system-ui, sans-serif; margin: 4px 0 4px; letter-spacing: -0.035em; }
   .top { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
   .conn { display: inline-flex; align-items: center; gap: 8px; color: var(--sub); font-size: 14px; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--low); flex: none; }
   .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--alarm); }
   .sub { color: var(--sub); font-size: 14px; }
-  .video { position: relative; margin-top: 14px; border-radius: 20px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; --vmax: 72vh; max-height: var(--vmax); max-width: 100%; margin-inline: auto; }
+  .video { position: relative; margin-top: 14px; border-radius: 28px; overflow: hidden; background: #000; border: 1px solid var(--glass-line); aspect-ratio: 4 / 3; --vmax: 72vh; max-height: var(--vmax); max-width: 100%; margin-inline: auto; }
   .video img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
   .video .off { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--text); padding: 24px; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
-  .badge { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; background: rgba(11,13,16,.72); color: var(--text); backdrop-filter: blur(6px); }
+  .badge { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .08em; background: rgba(4,6,11,.62); border: 1px solid var(--glass-line); color: var(--text); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
   .badge .dot { width: 8px; height: 8px; }
   .badge.live .dot { background: var(--alarm); }
   .badge.still .dot { background: var(--sub); }
-  .card { margin-top: 14px; background: var(--elev); border: 1px solid var(--line); border-radius: 20px; padding: 16px 18px; }
-  .state { font: 600 20px/1.2 "Sora", system-ui, sans-serif; display: flex; align-items: center; gap: 10px; }
+  .card { margin-top: 14px; background: var(--glass); border: 1px solid var(--glass-line); border-radius: 24px; padding: 16px 18px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .state { font: 400 22px/1.2 "Hanken Grotesk", system-ui, sans-serif; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; }
+  .eventsTitle { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
   .facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; color: var(--sub); font-size: 14px; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-  button { font: 600 16px "DM Sans", system-ui, sans-serif; color: var(--text); background: var(--elev); border: 1px solid var(--line); border-radius: 999px; padding: 14px 16px; cursor: pointer; min-height: 52px; transition: transform .12s ease-out, background-color .15s ease-out; touch-action: manipulation; }
+  button { font: 600 16px "Hanken Grotesk", system-ui, sans-serif; color: var(--text); background: var(--glass); border: 1px solid var(--glass-line); border-radius: 999px; padding: 14px 16px; cursor: pointer; min-height: 52px; transition: transform .16s var(--ease-out), background-color .2s ease, box-shadow .2s ease; touch-action: manipulation; }
   button:active { transform: scale(0.97); }
-  button.on { background: var(--accent); border-color: var(--accent); color: #0B0D10; }
+  button.on { background: linear-gradient(135deg, #D6E3FA, #9CB8E8); border-color: transparent; color: var(--ink); box-shadow: 0 6px 28px rgba(180, 203, 240, .28); }
   button:disabled { opacity: .45; cursor: default; }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .events { list-style: none; margin: 8px 0 0; padding: 0; }
   .events li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
   .events li:first-child { border-top: 0; }
   .events time { color: var(--sub); font-variant-numeric: tabular-nums; }
-  .banner { margin-top: 14px; border-radius: 16px; padding: 12px 14px; background: rgba(229, 72, 77, .14); border: 1px solid rgba(229, 72, 77, .4); display: none; }
+  .banner { margin-top: 14px; border-radius: 18px; padding: 12px 14px; background: rgba(255, 107, 94, .12); border: 1px solid rgba(255, 107, 94, .38); display: none; }
   .empty { margin-top: 18vh; text-align: center; }
   .empty p { color: var(--sub); max-width: 420px; margin: 10px auto; }
   a { color: var(--accent); }
   .stations { display: grid; gap: 28px; }
   body.multi .video, body.focus .video { cursor: pointer; }
-  .zoom { display: none; position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 999px; font-size: 20px; line-height: 1; background: rgba(11,13,16,.72); border: 0; backdrop-filter: blur(6px); }
+  .zoom { display: none; position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 999px; font-size: 20px; line-height: 1; background: rgba(4,6,11,.62); border: 1px solid var(--glass-line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  /* Kein Bild: atmende Mondlicht-Kugel mit Wellen */
+  .video.noimg { background: radial-gradient(closest-side, rgba(180, 203, 240, .10), transparent) var(--base); }
+  .orb { display: none; position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; translate: -50% -50%; pointer-events: none; }
+  .video.noimg .orb { display: block; }
+  .video.noimg .img { display: none; }
+  .orb i { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #FFFFFF 0%, var(--moon-hi) 9%, #D3E0F7 24%, var(--accent) 48%, #7F98C6 78%, #2A3A5C 100%); box-shadow: 0 0 60px 6px rgba(180, 203, 240, .28); animation: breathe 5s ease-in-out infinite, enter .9s var(--ease-out) both; }
+  .orb::before, .orb::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(180, 203, 240, .45); animation: ripple 4.2s var(--ease-out) infinite; }
+  .orb::after { animation-delay: 2.1s; }
+  .state-bark .orb i { background: radial-gradient(circle at 34% 30%, #FFFFFF 0%, #FFE6DC 12%, var(--bark) 50%, #B8573F 82%, #4A2018 100%); box-shadow: 0 0 60px 6px rgba(255, 138, 107, .32); }
+  .state-bark .orb::before, .state-bark .orb::after { border-color: rgba(255, 138, 107, .5); animation-duration: 2s; }
+  .state-bark .orb::after { animation-delay: 1s; }
+  @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+  @keyframes enter { from { opacity: 0; scale: .86; } to { opacity: 1; scale: 1; } }
+  @keyframes ripple { from { transform: scale(1); opacity: .9; } to { transform: scale(2.1); opacity: 0; } }
+  .station { animation: rise .6s var(--ease-out) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   body.multi .zoom { display: grid; place-items: center; }
   body.multi .title { cursor: pointer; }
   .ver { display: block; margin-top: 6px; font-size: 11px; }
@@ -79,7 +101,7 @@
   .station .remove { display: block; margin: 8px auto 0;  background: none; border: 0; color: var(--low); text-decoration: underline; padding: 4px; min-height: 0; font-weight: 400; font-size: 13px; }
   .foot { margin: 22px 0 8px; text-align: center; font-size: 13px; color: var(--low); }
   .foot button { background: none; border: 0; color: var(--low); text-decoration: underline; padding: 4px; min-height: 0; font-weight: 400; font-size: 13px; }
-  @media (prefers-reduced-motion: reduce) { button { transition: none; } button:active { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { button { transition: none; } button:active { transform: none; } .orb i, .orb::before, .orb::after, .station { animation: none; } .orb::before, .orb::after { display: none; } }
 </style>
 </head>
 <body>
@@ -106,6 +128,7 @@
 
     <div class="video">
       <img class="img" alt="">
+      <div class="orb" aria-hidden="true"><i></i></div>
       <div class="badge" hidden><span class="dot"></span><span class="badgeText"></span></div>
       <div class="off videoOff"></div>
       <button class="zoom" type="button"><span aria-hidden="true">⤢</span></button>
@@ -128,6 +151,6 @@
     <button class="remove" type="button" hidden></button>
   </section>
 </template>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

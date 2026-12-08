@@ -1,7 +1,7 @@
 // Djangolino im Browser: Anzeige und Bedienung. Die Verbindung (iroh) steckt in pkg/.
 import init, { connect } from "./pkg/djangolino_web.js";
 
-const WEB_VERSION = "2026-12-07 d";
+const WEB_VERSION = "2026-12-08 aura";
 
 const K_CONTROL = 1, K_VIDEO = 2, K_PING = 11, K_SNAPSHOT = 12, K_VIDEO_ACK = 15, K_CLOSED = 255;
 const de = !(navigator.language || "de").toLowerCase().startsWith("en");
@@ -161,6 +161,8 @@ function start(a) {
     q("videoOff").hidden = !msg;
     q("videoOff").textContent = msg;
     q("img").style.opacity = liveNow ? "1" : "0.6";
+    q("video").classList.toggle("noimg", !lastUrl);
+    q("video").classList.toggle("state-bark", !!(st.status && (st.status.sound >= 1 || st.status.noisy)));
     const b = q("badge");
     b.hidden = !st.live || !lastUrl;
     if (liveNow) {
