@@ -1,7 +1,7 @@
 // Djangolino im Browser: Anzeige und Bedienung. Die Verbindung (iroh) steckt in pkg/.
 import init, { connect } from "./pkg/djangolino_web.js";
 
-const WEB_VERSION = "2026.12.09b";
+const WEB_VERSION = "2026.12.09c";
 
 const K_CONTROL = 1, K_VIDEO = 2, K_AUDIO = 3, K_EVENT_CLIP = 7, K_DOG_PHOTO = 8, K_EVENT_SNAP = 9;
 const K_PING = 11, K_SNAPSHOT = 12, K_REWIND = 13, K_VIDEO_ACK = 15, K_CLOSED = 255;
@@ -390,6 +390,7 @@ class Station {
       v.send(K_CONTROL, enc.encode(JSON.stringify({ t: "Resume", station: "", since: 0 })));
       v.send(K_CONTROL, enc.encode(JSON.stringify({ t: "Hello", name: tr("Browser", "Browser"), token: this.a.t, code: null, pair_request: false })));
       this.lastRx = Date.now();
+      this.helloAt = Date.now();
       this.pinger = setInterval(() => {
         // Kommt 20 s lang gar nichts an, ist die Verbindung still abgerissen: neu verbinden
         // (länger, solange eine Aufnahme unterwegs ist: große Rahmen kommen am Stück)
@@ -658,13 +659,22 @@ function render() {
   const liveNow = s.video && now - s.lastVideo < 4000;
   const hasImg = !!s.imgUrl;
   if (hasImg && $("img").src !== s.imgUrl) { $("img").src = s.imgUrl; $("backdrop").src = s.imgUrl; }
+  // Handy: Bühne im Seitenverhältnis des Kamerabilds, damit nichts abgeschnitten wird
+  const im = $("img");
+  if (im.naturalWidth && im.naturalHeight) {
+    const ar = Math.min(16 / 9, Math.max(3 / 4, im.naturalWidth / im.naturalHeight)).toFixed(3);
+    if ($("stage").style.getPropertyValue("--ar") !== ar) $("stage").style.setProperty("--ar", ar);
+  }
   $("img").alt = tr(`Bild aus ${s.title()}`, `Picture from ${s.title()}`);
   $("img").style.opacity = liveNow || !s.video ? "1" : "0.7";
   $("img").style.filter = st.light_on ? "brightness(1.06)" : "";
   const stage = $("stage");
   stage.classList.toggle("noimg", !hasImg);
   stage.classList.toggle("bark", st.sound >= 1 || !!st.noisy);
-  if (!s.live) { $("orbTitle").textContent = s.stopped ? tr("Überwachung beendet", "Monitoring stopped") : tr("Verbinde mit dem Hunde-Handy", "Connecting to the dog phone"); $("orbSub").textContent = s.stopped ? tr("Starte sie am Hunde-Handy neu", "Restart it on the dog phone") : tr("Ende-zu-Ende verschlüsselt", "End-to-end encrypted"); }
+  // Verbunden, aber nach 15 s noch keine Antwort: Djangolino läuft dort wohl nicht als Hunde-Handy
+  const silent = !s.live && !s.stopped && s.viewer && s.helloAt && Date.now() - s.helloAt > 15000;
+  if (silent) { $("orbTitle").textContent = tr("Hunde-Handy antwortet nicht", "Dog phone isn't answering"); $("orbSub").textContent = tr(`Ist Djangolino auf „${s.title()}“ geöffnet und passt auf?`, `Is Djangolino open and watching on “${s.title()}”?`); }
+  else if (!s.live) { $("orbTitle").textContent = s.stopped ? tr("Überwachung beendet", "Monitoring stopped") : tr("Verbinde mit dem Hunde-Handy", "Connecting to the dog phone"); $("orbSub").textContent = s.stopped ? tr("Starte sie am Hunde-Handy neu", "Restart it on the dog phone") : tr("Ende-zu-Ende verschlüsselt", "End-to-end encrypted"); }
   else if (st.saver) { $("orbTitle").textContent = tr("Sparsamer Wächter", "Power saver"); $("orbSub").textContent = tr("Bild kommt, sobald sich etwas regt", "Picture comes as soon as something moves"); }
   else { $("orbTitle").textContent = tr("Bild kommt gleich …", "Picture coming …"); $("orbSub").textContent = s.title(); }
   const b = $("badge");
@@ -702,7 +712,7 @@ function render() {
 
   // Zustand
   const [text, cls, kick] = stateOf(s);
-  $("stateText").textContent = s.live || s.status ? text : tr("Nicht verbunden", "Not connected");
+  $("stateText").textContent = s.live ? text : tr("Nicht verbunden", "Not connected");
   $("kickerText").textContent = s.live ? kick : (s.connText || "");
   $("kickerDot").className = "dot " + (s.live ? cls : (s.connClass || ""));
   $("kicker").style.color = s.live ? COLOR[cls] || "var(--sub)" : "var(--sub)";
@@ -833,3 +843,6 @@ function renderBand(s, today) {
 
 // Uhrzeit und „ruhig seit“ laufen weiter
 setInterval(() => schedule(), 30000);
+
+// Neues Kamerabild geladen: Bühne an sein Seitenverhältnis anpassen
+$("img").addEventListener("load", () => schedule());
