@@ -81,6 +81,9 @@
   .orb { position: relative; width: 180px; height: 180px; }
   .orb i { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 34% 30%, #FFF 0%, #E4ECFA 20%, #B4CBF0 55%, #5E78A8 100%); box-shadow: 0 0 70px 8px rgba(180, 203, 240, .28); animation: breathe 5s ease-in-out infinite; }
   .orb i img { width: 100%; height: 100%; object-fit: cover; opacity: .92; }
+  /* Gezeichnetes Gesicht: ganz zeigen, auf der Kugel sitzend */
+  img.face { object-fit: contain !important; opacity: 1 !important; transform: scale(.84) translateY(6%); }
+  .dogchip img.face { background: radial-gradient(circle at 34% 30%, #FFF 0%, #E4ECFA 20%, #B4CBF0 55%, #5E78A8 100%); transform: none; padding: 2px; }
   .orb::before, .orb::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--acc); opacity: 0; animation: ripple 4.2s var(--ease-out) infinite; }
   .orb::after { animation-delay: 2.1s; }
   .orb.small { width: 72px; height: 72px; }
@@ -341,6 +344,6 @@
   <div class="pbar"><span id="pTitle"></span><div class="grow"><i id="pProg"></i></div><button class="dbtn" id="pClose" type="button" style="color: #EEF2F8"></button></div>
 </dialog>
 
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>

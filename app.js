@@ -1,7 +1,7 @@
 // Djangolino im Browser: Anzeige und Bedienung. Die Verbindung (iroh) steckt in pkg/.
 import init, { connect } from "./pkg/djangolino_web.js";
 
-const WEB_VERSION = "2026.12.09c";
+const WEB_VERSION = "2026.12.09d";
 
 const K_CONTROL = 1, K_VIDEO = 2, K_AUDIO = 3, K_EVENT_CLIP = 7, K_DOG_PHOTO = 8, K_EVENT_SNAP = 9;
 const K_PING = 11, K_SNAPSHOT = 12, K_REWIND = 13, K_VIDEO_ACK = 15, K_CLOSED = 255;
@@ -41,10 +41,15 @@ function readAccess() {
   const list = loadAll();
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get("id") && h.get("t")) {
-    const a = { id: h.get("id"), t: h.get("t"), n: h.get("n") || "", r: h.get("r") || "" };
-    const i = list.findIndex((x) => x.id === a.id);
-    if (i >= 0) list[i] = a; else list.push(a);
-    ls.set(SEL, a.id);
+    // Ein Link kann mehrere Kameras enthalten: id/t/n/r, dann id2/t2/n2/r2 usw.
+    for (let k = 1; k <= 8; k++) {
+      const x = k === 1 ? "" : String(k);
+      if (!h.get("id" + x) || !h.get("t" + x)) continue;
+      const a = { id: h.get("id" + x), t: h.get("t" + x), n: h.get("n" + x) || "", r: h.get("r" + x) || "" };
+      const i = list.findIndex((y) => y.id === a.id);
+      if (i >= 0) list[i] = a; else list.push(a);
+    }
+    ls.set(SEL, h.get("id"));
     history.replaceState(null, "", location.pathname + location.search);
   }
   saveAll(list);
@@ -634,9 +639,13 @@ function lastActivity(s) {
   return Math.max(st.last_noise || 0, st.last_motion || 0, evEnd, 0);
 }
 
-function setOrb(imgEl, url) {
-  imgEl.hidden = !url;
-  if (url && imgEl.src !== url) imgEl.src = url;
+// Ohne Foto vom Hunde-Handy: das gezeichnete Django-Gesicht wie in der App
+const FACE = new URL("django_face.webp", location.href).href;
+function setOrb(imgEl, url, face = true) {
+  const src = url || (face ? FACE : "");
+  imgEl.hidden = !src;
+  imgEl.classList.toggle("face", !url);
+  if (src && imgEl.src !== src) imgEl.src = src;
 }
 
 function render() {
@@ -649,9 +658,8 @@ function render() {
   // Hund
   $("dogchip").hidden = !s.dog;
   $("dogchipName").textContent = s.dog;
-  $("dogchipImg").hidden = !s.photoUrl;
-  $("dogchipMoon").hidden = !!s.photoUrl;
-  if (s.photoUrl && $("dogchipImg").src !== s.photoUrl) $("dogchipImg").src = s.photoUrl;
+  $("dogchipMoon").hidden = true;
+  setOrb($("dogchipImg"), s.photoUrl);
   setOrb($("bigOrbImg"), s.photoUrl);
   setOrb($("smallOrbImg"), s.photoUrl);
 
@@ -746,7 +754,7 @@ function render() {
   // Tagesfilm
   $("filmCard").hidden = !(st.rewind > 0);
   $("filmBtn").disabled = !s.live;
-  setOrb($("filmImg"), s.imgUrl);
+  setOrb($("filmImg"), s.imgUrl, false);
 
   // Ereignisse
   const ul = $("events");
