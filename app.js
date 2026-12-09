@@ -1,7 +1,7 @@
 // Djangolino im Browser: Anzeige und Bedienung. Die Verbindung (iroh) steckt in pkg/.
 import init, { connect } from "./pkg/djangolino_web.js";
 
-const WEB_VERSION = "2026.12.09";
+const WEB_VERSION = "2026.12.09b";
 
 const K_CONTROL = 1, K_VIDEO = 2, K_AUDIO = 3, K_EVENT_CLIP = 7, K_DOG_PHOTO = 8, K_EVENT_SNAP = 9;
 const K_PING = 11, K_SNAPSHOT = 12, K_REWIND = 13, K_VIDEO_ACK = 15, K_CLOSED = 255;
@@ -94,7 +94,8 @@ function staticTexts() {
   $("footText").textContent = tr("Direkt verbunden, ohne Server dazwischen", "Connected directly, no server in between");
   $("ver").textContent = "Web " + WEB_VERSION;
   $("lgCalm").textContent = tr("Ruhe", "Calm");
-  $("lgActive").textContent = tr("Unruhe", "Restless");
+  $("lgMove").textContent = tr("Bewegung", "Motion");
+  $("lgActive").textContent = tr("Geräusche", "Noises");
   $("lgBark").textContent = tr("Bellen", "Barking");
   $("sCalmL").textContent = tr("Ruhig seit", "Calm for");
   $("sBarkL").textContent = tr("Bellen", "Barking");
@@ -815,8 +816,8 @@ function renderBand(s, today) {
       const evs = today.filter((e) => e.start < b && e.start + (e.dur || 0) >= a);
       const runBits = s.runs.filter((r) => r[0] < b && r[1] > a).reduce((x, r) => x | r[2], 0);
       if (evs.some((e) => e.kind === "Barking")) { col = "var(--bark)"; h = 100; tip += " · " + tr("Bellen", "Barking"); }
-      else if (evs.some((e) => ["Noise", "Whining", "Howling"].includes(e.kind)) || runBits & 2) { col = "var(--warn)"; h = 70; tip += " · " + tr("Unruhe", "Restless"); }
-      else if (evs.some((e) => e.kind === "Motion") || runBits & 1) { col = "var(--warn)"; h = 52; tip += " · " + tr("Bewegung", "Motion"); }
+      else if (evs.some((e) => ["Noise", "Whining", "Howling"].includes(e.kind)) || runBits & 2) { col = "var(--warn)"; h = 70; tip += " · " + tr("Geräusche", "Noises"); }
+      else if (evs.some((e) => e.kind === "Motion") || runBits & 1) { col = "var(--move)"; h = 52; tip += " · " + tr("Bewegung", "Motion"); }
       else if (covered(a, b)) { col = "var(--ruhe)"; h = 30 + ((i * 37) % 22); tip += " · " + tr("Ruhe", "Calm"); }
       else { h = 12; tip += " · " + tr("keine Daten", "no data"); }
     }

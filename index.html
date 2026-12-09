@@ -22,7 +22,7 @@
   :root {
     --bg: #04060B; --glow: rgba(180, 203, 240, .13); --card: #0C1018; --line: rgba(255, 255, 255, .08); --chip: #141A25;
     --text: #EEF2F8; --sub: #A3ADBE; --low: #8792A6; --acc: #B4CBF0; --ok: #7BE3B8; --warn: #F0B45E; --bark: #FF8A6B; --alarm: #FF6B5E;
-    --ruhe: rgba(180, 203, 240, .38); --future: rgba(255, 255, 255, .07);
+    --ruhe: rgba(180, 203, 240, .38); --move: #7FA6E8; --future: rgba(255, 255, 255, .07);
     --moon: linear-gradient(135deg, #E2EBFB, #9CB8E8); --ink: #0B101A;
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     color-scheme: dark;
@@ -30,7 +30,7 @@
   [data-theme="light"] {
     --bg: #F3F5F9; --glow: rgba(47, 86, 163, .10); --card: #FFFFFF; --line: #E2E5EA; --chip: #EDF0F5;
     --text: #141826; --sub: #5A6378; --low: #646D81; --acc: #2F56A3; --ok: #178055; --warn: #945F00; --bark: #C84526; --alarm: #C93025;
-    --ruhe: rgba(47, 86, 163, .30); --future: rgba(20, 24, 38, .07);
+    --ruhe: rgba(47, 86, 163, .30); --move: #4A78C8; --future: rgba(20, 24, 38, .07);
     color-scheme: light;
   }
   * { box-sizing: border-box; }
@@ -287,7 +287,7 @@
           <h2 id="dayTitle"></h2>
           <span class="sub" id="daySub"></span>
           <span class="grow"></span>
-          <div class="legend"><span><i style="background: var(--ruhe)"></i><b id="lgCalm" style="font-weight: 400"></b></span><span><i style="background: var(--warn)"></i><b id="lgActive" style="font-weight: 400"></b></span><span><i style="background: var(--bark)"></i><b id="lgBark" style="font-weight: 400"></b></span></div>
+          <div class="legend"><span><i style="background: var(--ruhe)"></i><b id="lgCalm" style="font-weight: 400"></b></span><span><i style="background: var(--move)"></i><b id="lgMove" style="font-weight: 400"></b></span><span><i style="background: var(--warn)"></i><b id="lgActive" style="font-weight: 400"></b></span><span><i style="background: var(--bark)"></i><b id="lgBark" style="font-weight: 400"></b></span></div>
         </div>
         <div class="band" id="band"><div class="now" id="nowLine"></div></div>
         <div class="hours"><span>00</span><span>04</span><span>08</span><span>12</span><span>16</span><span>20</span><span>24</span></div>
@@ -338,6 +338,6 @@
   <div class="pbar"><span id="pTitle"></span><div class="grow"><i id="pProg"></i></div><button class="dbtn" id="pClose" type="button" style="color: #EEF2F8"></button></div>
 </dialog>
 
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>
